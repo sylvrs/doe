@@ -1,0 +1,7 @@
+.{
+    .name = .doe,
+    .version = "0.0.1",
+    .minimum_zig_version = "0.17.1",
+    .paths = .{"src"},
+    .fingerprint = 0x6f225851d5871fb6,
+}
