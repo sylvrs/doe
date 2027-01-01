@@ -18,11 +18,11 @@ pub fn main(init: std.process.Init) !void {
     var tokens = try tokenizer.tokenize(ally, data);
     defer tokens.deinit(ally);
 
-    for (0..tokens.len) |idx| {
-        const token = tokens.get(idx);
-        try writer.interface.print("Token {d}: {{ .kind = {}, .span = {} }}\n", .{ idx, token.kind, token.span });
+    var tree = try parser.parse(ally, tokens);
+    defer tree.deinit(ally);
+    for (0..tree.nodes.len) |idx| {
+        try writer.interface.print("Node {d}: {any}\n", .{ idx, tree.nodes.get(idx) });
     }
-
     try writer.interface.flush();
 }
 

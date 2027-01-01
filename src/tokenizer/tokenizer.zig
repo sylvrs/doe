@@ -1,11 +1,11 @@
 const std = @import("std");
 const token = @import("token.zig");
 const TokenResolutionTree = @import("tree.zig").TokenResolutionTree;
+const Span = @import("../utils.zig").Span;
 
 pub const Token = token.Token;
 pub const TokenKind = token.TokenKind;
 pub const TokenList = token.TokenList;
-pub const Span = token.Span;
 pub const TokenizeError = std.mem.Allocator.Error || error{};
 
 const SimpleTokenMap: TokenResolutionTree = .init(&.{
