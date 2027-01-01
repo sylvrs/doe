@@ -1,0 +1,88 @@
+const std = @import("std");
+const token = @import("token.zig");
+const TokenResolutionTree = @import("tree.zig").TokenResolutionTree;
+
+pub const Token = token.Token;
+pub const TokenKind = token.TokenKind;
+pub const TokenList = token.TokenList;
+pub const Span = token.Span;
+pub const TokenizeError = std.mem.Allocator.Error || error{};
+
+const SimpleTokenMap: TokenResolutionTree = .init(&.{
+    .{ ":", .colon },
+    .{ ":=", .define_assign },
+    .{ ";", .semicolon },
+    .{ ".", .dot },
+    .{ "-", .minus },
+    .{ "+", .plus },
+    .{ "/", .divide },
+    .{ "*", .times },
+    .{ "==", .equal },
+    .{ "=", .assignment },
+    .{ ">=", .greater_than_equal },
+    .{ ">", .greater_than },
+    .{ "<=", .less_than_equal },
+    .{ "<", .less_than },
+    .{ "!=", .not_equal },
+    .{ "!", .shabang },
+});
+
+pub const State = struct {
+    idx: usize = 0,
+    input: []const u8,
+
+    pub fn current(self: State) u8 {
+        return self.input[self.idx];
+    }
+
+    pub fn peek(self: State) ?u8 {
+        return self.get(self.idx + 1);
+    }
+
+    pub fn peekAmount(self: State, amount: usize) ?[]const u8 {
+        const end = self.idx + amount;
+        return if (end <= self.input.len - 1) self.input[self.idx..end] else null;
+    }
+
+    inline fn get(self: State, idx: usize) ?u8 {
+        return if (idx <= self.input.len - 1) self.input[idx] else null;
+    }
+};
+
+pub fn tokenize(ally: std.mem.Allocator, input: []const u8) TokenizeError!TokenList.Slice {
+    var tokens: TokenList = try .initCapacity(ally, 0);
+    defer tokens.deinit(ally);
+
+    var state: State = .{ .input = input };
+    while (state.idx < input.len) {
+        const current = state.current();
+
+        // skip whitespace
+        if (std.ascii.isWhitespace(current)) {
+            state.idx += 1;
+            continue;
+        }
+
+        const start: usize = state.idx;
+
+        const match: TokenResolutionTree.Match = SimpleTokenMap.resolve(input[start..]) orelse .{ .kind = .invalid, .length = 1 };
+        state.idx += match.length;
+        try tokens.append(ally, .{
+            .kind = match.kind,
+            .span = .{ .start = start, .end = state.idx - 1 },
+        });
+    }
+
+    return tokens.toOwnedSlice();
+}
+
+test "multi-operator parsing" {
+    const allocator = std.testing.allocator;
+    const input = ": := > >= < <= = == ! !=";
+    const expected_kinds: []const TokenKind = &.{ .colon, .define_assign, .greater_than, .greater_than_equal, .less_than, .less_than_equal, .assignment, .equal, .shabang, .not_equal };
+
+    var tokens = try tokenize(allocator, input);
+    defer tokens.deinit(allocator);
+
+    try std.testing.expectEqualSlices(TokenKind, expected_kinds, tokens.items(.kind));
+}
