@@ -35,6 +35,10 @@ pub const State = struct {
     idx: usize = 0,
     input: []const u8,
 
+    pub fn canRead(self: State, idx: usize) bool {
+        return idx < self.input.len;
+    }
+
     pub fn current(self: State) u8 {
         return self.input[self.idx];
     }
@@ -69,12 +73,41 @@ pub fn tokenize(ally: std.mem.Allocator, input: []const u8) TokenizeError!TokenL
 
         const start: usize = state.idx;
 
-        const match: TokenResolutionTree.Match = SimpleTokenMap.resolve(input[start..]) orelse .{ .kind = .invalid, .length = 1 };
-        state.idx += match.length;
-        try tokens.append(ally, .{
-            .kind = match.kind,
-            .span = .{ .start = start, .end = state.idx - 1 },
-        });
+        // If the current char is alphabetic, it's a keyword or identifier
+        if (std.ascii.isAlphabetic(current)) {
+            state.idx += 1;
+            while (state.canRead(state.idx) and std.ascii.isAlphabetic(state.current())) {
+                state.idx += 1;
+            }
+
+            try tokens.append(ally, .{
+                .kind = .identifier,
+                .span = .{ .start = start, .end = state.idx - 1 },
+            });
+        } else if (std.ascii.isDigit(current)) {
+            // If the current char starts with a digit, it's a keyword or identifier
+            state.idx += 1;
+            var is_float = false;
+            // b/c we want to parse hex/octal/other number systems, we need to check if it's alpha-numeric
+            // TODO: we can technically do floating-point hex here with how we're doing parsing but we won't support that as of now
+            while (state.canRead(state.idx) and (std.ascii.isAlphanumeric(state.current()) or state.current() == '.')) {
+                if (state.current() == '.') is_float = true;
+                state.idx += 1;
+            }
+
+            try tokens.append(ally, .{
+                .kind = if (is_float) .float else .int,
+                .span = .{ .start = start, .end = state.idx - 1 },
+            });
+        } else {
+            // Fall back on simple tokens
+            const match: TokenResolutionTree.Match = SimpleTokenMap.resolve(input[start..]) orelse .{ .kind = .invalid, .length = 1 };
+            state.idx += match.length;
+            try tokens.append(ally, .{
+                .kind = match.kind,
+                .span = .{ .start = start, .end = state.idx - 1 },
+            });
+        }
     }
 
     return tokens.toOwnedSlice();
@@ -108,4 +141,41 @@ test "multi-operator parsing" {
     defer tokens.deinit(allocator);
 
     try std.testing.expectEqualSlices(TokenKind, expected_kinds, tokens.items(.kind));
+}
+
+test "identifier parsing" {
+    const allocator = std.testing.allocator;
+    const input = "test abcd";
+    const expected: []const Token = &.{
+        .{ .kind = .identifier, .span = .{ .start = 0, .end = 3 } },
+        .{ .kind = .identifier, .span = .{ .start = 5, .end = 8 } },
+    };
+
+    var tokens = try tokenize(allocator, input);
+    defer tokens.deinit(allocator);
+
+    try std.testing.expectEqual(expected.len, tokens.len);
+    for (0..tokens.len) |idx| {
+        const actual = tokens.get(idx);
+        try std.testing.expectEqual(expected[idx], actual);
+    }
+}
+
+test "int/float parsing" {
+    const allocator = std.testing.allocator;
+    const input = "12345 0.12345 0x12345";
+    const expected: []const Token = &.{
+        .{ .kind = .int, .span = .{ .start = 0, .end = 4 } },
+        .{ .kind = .float, .span = .{ .start = 6, .end = 12 } },
+        .{ .kind = .int, .span = .{ .start = 14, .end = 20 } },
+    };
+
+    var tokens = try tokenize(allocator, input);
+    defer tokens.deinit(allocator);
+
+    try std.testing.expectEqual(expected.len, tokens.len);
+    for (0..tokens.len) |idx| {
+        const actual = tokens.get(idx);
+        try std.testing.expectEqual(expected[idx], actual);
+    }
 }

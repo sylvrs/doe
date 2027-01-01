@@ -14,6 +14,8 @@ pub const TokenKind = enum {
     float,
     /// 123
     int,
+    /// abcdef
+    identifier,
     /// "test"
     string,
     /// 't'
