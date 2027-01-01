@@ -31,6 +31,18 @@ const SimpleTokenMap: TokenResolutionTree = .init(&.{
     .{ "!", .shabang },
 });
 
+const SimpleKeywordMap: std.StaticStringMap(TokenKind) = .initComptime(&.{
+    .{ "const", .keyword_const },
+    // idrc about var vs const _but_ we will be supporting implicit initialization with `:=` so it probs doesn't matter too much
+    .{ "var", .keyword_var },
+    .{ "or", .keyword_or },
+    .{ "and", .keyword_and },
+    .{ "fn", .keyword_fn },
+    .{ "if", .keyword_if },
+    .{ "else", .keyword_else },
+    .{ "with", .keyword_with },
+});
+
 pub const State = struct {
     idx: usize = 0,
     input: []const u8,
@@ -80,9 +92,14 @@ pub fn tokenize(ally: std.mem.Allocator, input: []const u8) TokenizeError!TokenL
                 state.idx += 1;
             }
 
+            const span = Span{ .start = start, .end = state.idx - 1 };
+
+            const keyword = SimpleKeywordMap.get(input[start..state.idx]);
+
             try tokens.append(ally, .{
-                .kind = .identifier,
-                .span = .{ .start = start, .end = state.idx - 1 },
+                // single character = char (shocker)
+                .kind = if (keyword) |kw| kw else if (span.count() == 1) .char else .identifier,
+                .span = span,
             });
         } else if (std.ascii.isDigit(current)) {
             // If the current char starts with a digit, it's a keyword or identifier
@@ -143,12 +160,17 @@ test "multi-operator parsing" {
     try std.testing.expectEqualSlices(TokenKind, expected_kinds, tokens.items(.kind));
 }
 
-test "identifier parsing" {
+test "identifier, char, and keyword parsing" {
     const allocator = std.testing.allocator;
-    const input = "test abcd";
+    const input = "test abcd e f if and with";
     const expected: []const Token = &.{
         .{ .kind = .identifier, .span = .{ .start = 0, .end = 3 } },
         .{ .kind = .identifier, .span = .{ .start = 5, .end = 8 } },
+        .{ .kind = .char, .span = .{ .start = 10, .end = 10 } },
+        .{ .kind = .char, .span = .{ .start = 12, .end = 12 } },
+        .{ .kind = .keyword_if, .span = .{ .start = 14, .end = 15 } },
+        .{ .kind = .keyword_and, .span = .{ .start = 17, .end = 19 } },
+        .{ .kind = .keyword_with, .span = .{ .start = 21, .end = 24 } },
     };
 
     var tokens = try tokenize(allocator, input);

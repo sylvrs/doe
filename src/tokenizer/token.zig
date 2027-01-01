@@ -20,6 +20,22 @@ pub const TokenKind = enum {
     string,
     /// 't'
     char,
+    /// "const"
+    keyword_const,
+    /// "var"
+    keyword_var,
+    /// "fn"
+    keyword_fn,
+    /// "and"
+    keyword_and,
+    /// "or"
+    keyword_or,
+    /// "if"
+    keyword_if,
+    /// "else"
+    keyword_else,
+    /// "with"
+    keyword_with,
     /// ':'
     colon,
     /// ';'
