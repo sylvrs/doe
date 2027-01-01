@@ -44,12 +44,20 @@ pub const TokenKind = enum {
     dot,
     /// '-'
     minus,
+    /// '-='
+    minus_assign,
     /// '+'
     plus,
+    /// '+='
+    plus_assign,
     /// '/'
     divide,
+    /// '/='
+    divide_assign,
     /// '*'
     times,
+    /// '*='
+    times_assign,
     invalid,
 };
 

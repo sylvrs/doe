@@ -14,9 +14,13 @@ const SimpleTokenMap: TokenResolutionTree = .init(&.{
     .{ ";", .semicolon },
     .{ ".", .dot },
     .{ "-", .minus },
+    .{ "-=", .minus_assign },
     .{ "+", .plus },
+    .{ "+=", .plus_assign },
     .{ "/", .divide },
+    .{ "/=", .divide_assign },
     .{ "*", .times },
+    .{ "*=", .times_assign },
     .{ "==", .equal },
     .{ "=", .assignment },
     .{ ">=", .greater_than_equal },
@@ -78,8 +82,27 @@ pub fn tokenize(ally: std.mem.Allocator, input: []const u8) TokenizeError!TokenL
 
 test "multi-operator parsing" {
     const allocator = std.testing.allocator;
-    const input = ": := > >= < <= = == ! !=";
-    const expected_kinds: []const TokenKind = &.{ .colon, .define_assign, .greater_than, .greater_than_equal, .less_than, .less_than_equal, .assignment, .equal, .shabang, .not_equal };
+    const input = ": := > >= < <= = == ! != + += - -= / /= * *=";
+    const expected_kinds: []const TokenKind = &.{
+        .colon,
+        .define_assign,
+        .greater_than,
+        .greater_than_equal,
+        .less_than,
+        .less_than_equal,
+        .assignment,
+        .equal,
+        .shabang,
+        .not_equal,
+        .plus,
+        .plus_assign,
+        .minus,
+        .minus_assign,
+        .divide,
+        .divide_assign,
+        .times,
+        .times_assign,
+    };
 
     var tokens = try tokenize(allocator, input);
     defer tokens.deinit(allocator);
