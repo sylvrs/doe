@@ -92,7 +92,7 @@ pub fn tokenize(ally: std.mem.Allocator, input: []const u8) TokenizeError!TokenL
                 state.idx += 1;
             }
 
-            const span = Span{ .start = start, .end = state.idx - 1 };
+            const span: Span = .range(start, state.idx - 1);
 
             const keyword = SimpleKeywordMap.get(input[start..state.idx]);
 
@@ -114,7 +114,7 @@ pub fn tokenize(ally: std.mem.Allocator, input: []const u8) TokenizeError!TokenL
 
             try tokens.append(ally, .{
                 .kind = if (is_float) .float else .int,
-                .span = .{ .start = start, .end = state.idx - 1 },
+                .span = .range(start, state.idx - 1),
             });
         } else {
             // Fall back on simple tokens
@@ -122,7 +122,7 @@ pub fn tokenize(ally: std.mem.Allocator, input: []const u8) TokenizeError!TokenL
             state.idx += match.length;
             try tokens.append(ally, .{
                 .kind = match.kind,
-                .span = .{ .start = start, .end = state.idx - 1 },
+                .span = .range(start, state.idx - 1),
             });
         }
     }
@@ -164,13 +164,13 @@ test "identifier, char, and keyword parsing" {
     const allocator = std.testing.allocator;
     const input = "test abcd e f if and with";
     const expected: []const Token = &.{
-        .{ .kind = .identifier, .span = .{ .start = 0, .end = 3 } },
-        .{ .kind = .identifier, .span = .{ .start = 5, .end = 8 } },
-        .{ .kind = .char, .span = .{ .start = 10, .end = 10 } },
-        .{ .kind = .char, .span = .{ .start = 12, .end = 12 } },
-        .{ .kind = .keyword_if, .span = .{ .start = 14, .end = 15 } },
-        .{ .kind = .keyword_and, .span = .{ .start = 17, .end = 19 } },
-        .{ .kind = .keyword_with, .span = .{ .start = 21, .end = 24 } },
+        .{ .kind = .identifier, .span = .range(0, 3) },
+        .{ .kind = .identifier, .span = .range(5, 8) },
+        .{ .kind = .char, .span = .single(10) },
+        .{ .kind = .char, .span = .single(12) },
+        .{ .kind = .keyword_if, .span = .range(14, 15) },
+        .{ .kind = .keyword_and, .span = .range(17, 19) },
+        .{ .kind = .keyword_with, .span = .range(21, 24) },
     };
 
     var tokens = try tokenize(allocator, input);
@@ -187,9 +187,31 @@ test "int/float parsing" {
     const allocator = std.testing.allocator;
     const input = "12345 0.12345 0x12345";
     const expected: []const Token = &.{
-        .{ .kind = .int, .span = .{ .start = 0, .end = 4 } },
-        .{ .kind = .float, .span = .{ .start = 6, .end = 12 } },
-        .{ .kind = .int, .span = .{ .start = 14, .end = 20 } },
+        .{ .kind = .int, .span = .range(0, 4) },
+        .{ .kind = .float, .span = .range(6, 12) },
+        .{ .kind = .int, .span = .range(14, 20) },
+    };
+
+    var tokens = try tokenize(allocator, input);
+    defer tokens.deinit(allocator);
+
+    try std.testing.expectEqual(expected.len, tokens.len);
+    for (0..tokens.len) |idx| {
+        const actual = tokens.get(idx);
+        try std.testing.expectEqual(expected[idx], actual);
+    }
+}
+
+test "simple expression parsing" {
+    const allocator = std.testing.allocator;
+    const input = "value := abcd + 123;";
+    const expected: []const Token = &.{
+        .{ .kind = .identifier, .span = .range(0, 4) },
+        .{ .kind = .define_assign, .span = .range(6, 7) },
+        .{ .kind = .identifier, .span = .range(9, 12) },
+        .{ .kind = .plus, .span = .single(14) },
+        .{ .kind = .int, .span = .range(16, 18) },
+        .{ .kind = .semicolon, .span = .single(19) },
     };
 
     var tokens = try tokenize(allocator, input);
