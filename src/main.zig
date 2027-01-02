@@ -1,6 +1,7 @@
 const std = @import("std");
 pub const tokenizer = @import("tokenizer/tokenizer.zig");
 pub const parser = @import("parser/parser.zig");
+pub const utils = @import("utils.zig");
 
 const data =
     \\
